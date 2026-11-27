@@ -1,0 +1,42 @@
+name: Publish site
+
+# Puts a built site on GitHub Pages. The site is not built here: each release of
+# this repo carries it as site.zip, and this workflow deploys the release you name.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag that holds site.zip (e.g. site-2026-11-27)"
+        required: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download site.zip from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern site.zip
+      - name: Unpack
+        run: |
+          mkdir site
+          unzip -q site.zip -d site
+          test -f site/index.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5
